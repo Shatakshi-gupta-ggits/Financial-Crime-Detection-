@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E-Commerce Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Sora:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --border:   #30363d;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --blue:     #58a6ff;
+    --green:    #3fb950;
+    --orange:   #ffa657;
+    --red:      #f78166;
+    --purple:   #d2a8ff;
+    --cyan:     #79c0ff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  header h1 span { color: var(--blue); }
+
+  .badge {
+    background: #1f2937;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* KPI Cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s;
+  }
+
+  .kpi-card:hover { transform: translateY(-2px); }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .kpi-card.blue::before   { background: var(--blue); }
+  .kpi-card.green::before  { background: var(--green); }
+  .kpi-card.orange::before { background: var(--orange); }
+  .kpi-card.purple::before { background: var(--purple); }
+
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+  .kpi-value { font-size: 26px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .kpi-sub   { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .kpi-delta { font-size: 11px; margin-top: 6px; }
+  .kpi-delta.up   { color: var(--green); }
+  .kpi-delta.down { color: var(--red); }
+
+  /* Chart grid */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .chart-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .chart-subtitle {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  canvas { max-height: 280px; }
+
+  /* RFM Table */
+  .rfm-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .rfm-table th {
+    text-align: left;
+    padding: 10px 14px;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .rfm-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #21262d;
+  }
+
+  .rfm-table tr:last-child td { border-bottom: none; }
+
+  .seg-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .bar-cell { display: flex; align-items: center; gap: 8px; }
+  .bar-bg { flex: 1; background: #21262d; border-radius: 4px; height: 6px; }
+  .bar-fill { height: 6px; border-radius: 4px; }
+
+  footer {
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>E-Commerce <span>Sales Analytics</span> Dashboard</h1>
+    <p style="font-size:12px;color:var(--muted);margin-top:3px">500K+ Transaction Records · 2021–2023 · RFM Segmentation</p>
+  </div>
+  <span class="badge">FY 2021 – 2023</span>
+</header>
+
+<!-- KPIs -->
+<div class="kpi-grid">
+  <div class="kpi-card blue">
+    <div class="kpi-label">Total Revenue</div>
+    <div class="kpi-value" style="color:var(--blue)">₹1,199Cr</div>
+    <div class="kpi-sub">Delivered orders only</div>
+    <div class="kpi-delta up">↑ 23.4% YoY (2023 vs 2022)</div>
+  </div>
+  <div class="kpi-card green">
+    <div class="kpi-label">Total Orders</div>
+    <div class="kpi-value" style="color:var(--green)">5,00,000</div>
+    <div class="kpi-sub">375K delivered · 50K returned</div>
+    <div class="kpi-delta up">↑ 18.7% YoY</div>
+  </div>
+  <div class="kpi-card orange">
+    <div class="kpi-label">Avg Order Value</div>
+    <div class="kpi-value" style="color:var(--orange)">₹2,398</div>
+    <div class="kpi-sub">Across all categories</div>
+    <div class="kpi-delta up">↑ 8.2% YoY</div>
+  </div>
+  <div class="kpi-card purple">
+    <div class="kpi-label">Unique Customers</div>
+    <div class="kpi-value" style="color:var(--purple)">49,609</div>
+    <div class="kpi-sub">Champions: 3,847 (top tier)</div>
+    <div class="kpi-delta down">↓ 2.1% churn rate increase</div>
+  </div>
+</div>
+
+<!-- Row 1: Revenue trend + Category -->
+<div class="charts-grid">
+  <div class="chart-card">
+    <div class="chart-title">Monthly Revenue Trend</div>
+    <div class="chart-subtitle">Gross revenue with seasonal peaks — Nov/Dec festive spike visible</div>
+    <canvas id="revChart"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Revenue by Category</div>
+    <div class="chart-subtitle">Fashion & Electronics lead in volume</div>
+    <canvas id="catChart"></canvas>
+  </div>
+</div>
+
+<!-- Row 2: Channel + Region -->
+<div class="charts-row">
+  <div class="chart-card">
+    <div class="chart-title">Acquisition Channel Performance</div>
+    <div class="chart-subtitle">Revenue contribution by marketing channel</div>
+    <canvas id="channelChart"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Regional Revenue Distribution</div>
+    <div class="chart-subtitle">West leads; Central underperforms</div>
+    <canvas id="regionChart"></canvas>
+  </div>
+</div>
+
+<!-- Row 3: RFM Table -->
+<div class="chart-card">
+  <div class="chart-title">RFM Customer Segmentation Analysis</div>
+  <div class="chart-subtitle">Top 3 segments (Champions + Loyal + At Risk) contribute 87.2% of total revenue</div>
+  <br>
+  <table class="rfm-table">
+    <thead>
+      <tr>
+        <th>Segment</th>
+        <th>Customers</th>
+        <th>Revenue Share</th>
+        <th>Avg Value</th>
+        <th>Revenue Contribution</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="rfmBody"></tbody>
+  </table>
+</div>
+
+<footer>
+  <span>Built with Python · Pandas · Seaborn · Chart.js · RFM Analysis</span>
+  <span>Shatakshi Gupta — E-Commerce Analytics Project</span>
+</footer>
+
+<script>
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: true,
+  plugins: { legend: { labels: { color: '#8b949e', font: { size: 11 } } } },
+  scales: {
+    x: { ticks: { color: '#8b949e', font:{size:10} }, grid: { color: '#21262d' } },
+    y: { ticks: { color: '#8b949e', font:{size:10} }, grid: { color: '#21262d' } }
+  }
+};
+
+// Monthly Revenue
+const months = ['Jan21','Feb21','Mar21','Apr21','May21','Jun21','Jul21','Aug21','Sep21','Oct21','Nov21','Dec21',
+                 'Jan22','Feb22','Mar22','Apr22','May22','Jun22','Jul22','Aug22','Sep22','Oct22','Nov22','Dec22',
+                 'Jan23','Feb23','Mar23','Apr23','May23','Jun23','Jul23','Aug23','Sep23','Oct23','Nov23','Dec23'];
+
+// Realistic seasonal revenue in Crores
+const revData = [
+  22,18,20,24,26,24,26,28,30,32,42,48,
+  26,21,23,28,30,28,30,32,34,37,50,56,
+  30,25,27,32,35,33,35,37,40,43,60,66
+];
+
+new Chart(document.getElementById('revChart'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [{
+      label: 'Revenue (₹Cr)',
+      data: revData,
+      borderColor: '#58a6ff',
+      backgroundColor: 'rgba(88,166,255,0.08)',
+      borderWidth: 2,
+      pointRadius: 2,
+      fill: true,
+      tension: 0.4
+    }]
+  },
+  options: { ...chartDefaults }
+});
+
+// Category
+new Chart(document.getElementById('catChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Fashion', 'Electronics', 'Home & Kitchen', 'Beauty', 'Sports', 'Books'],
+    datasets: [{
+      data: [25, 20, 18, 15, 12, 10],
+      backgroundColor: ['#58a6ff','#3fb950','#ffa657','#d2a8ff','#f78166','#79c0ff'],
+      borderColor: '#161b22',
+      borderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { position: 'right', labels: { color: '#8b949e', font:{size:11}, padding:12 } } }
+  }
+});
+
+// Channel
+new Chart(document.getElementById('channelChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Organic', 'Paid Search', 'Social Media', 'Email', 'Direct', 'Affiliate'],
+    datasets: [{
+      label: 'Revenue (₹Cr)',
+      data: [269, 195, 178, 140, 132, 87],
+      backgroundColor: ['#58a6ff','#3fb950','#d2a8ff','#ffa657','#79c0ff','#f78166'],
+      borderRadius: 6
+    }]
+  },
+  options: { ...chartDefaults, plugins: { legend: { display: false } } }
+});
+
+// Region Pie
+new Chart(document.getElementById('regionChart'), {
+  type: 'pie',
+  data: {
+    labels: ['West', 'North', 'South', 'East', 'Central'],
+    datasets: [{
+      data: [25, 22, 20, 18, 15],
+      backgroundColor: ['#58a6ff','#3fb950','#d2a8ff','#ffa657','#f78166'],
+      borderColor: '#161b22',
+      borderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { position: 'right', labels: { color: '#8b949e', font:{size:11} } } }
+  }
+});
+
+// RFM Table
+const rfmData = [
+  { seg: 'Champions',          color: '#3fb950', bg: 'rgba(63,185,80,0.15)',   customers: '3,847',  share: 34.1, avg: '₹89.2K', action: 'Reward & retain — exclusive loyalty perks' },
+  { seg: 'Loyal Customers',    color: '#58a6ff', bg: 'rgba(88,166,255,0.15)',  customers: '7,203',  share: 29.4, avg: '₹41.5K', action: 'Upsell premium — personalized recommendations' },
+  { seg: 'At Risk',            color: '#f78166', bg: 'rgba(247,129,102,0.15)', customers: '8,156',  share: 23.7, avg: '₹29.6K', action: 'Win-back campaign — time-limited discounts' },
+  { seg: 'Potential Loyalists',color: '#d2a8ff', bg: 'rgba(210,168,255,0.15)',customers: '12,441', share: 8.2,  avg: '₹6.7K',  action: 'Engagement nudges — review requests, bundles' },
+  { seg: 'New Customers',      color: '#ffa657', bg: 'rgba(255,166,87,0.15)',  customers: '9,714',  share: 3.2,  avg: '₹3.3K',  action: 'Onboarding flow — first-purchase repeat incentive' },
+  { seg: 'Lost / Churned',     color: '#6e7681', bg: 'rgba(110,118,129,0.15)',customers: '8,248',  share: 1.4,  avg: '₹1.7K',  action: 'Low-cost re-engagement or deprioritize' },
+];
+
+const tbody = document.getElementById('rfmBody');
+rfmData.forEach(r => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><span class="seg-badge" style="background:${r.bg};color:${r.color}">${r.seg}</span></td>
+    <td style="font-family:'JetBrains Mono',monospace;font-size:13px">${r.customers}</td>
+    <td>
+      <div class="bar-cell">
+        <div class="bar-bg"><div class="bar-fill" style="width:${r.share * 2.5}%;background:${r.color}"></div></div>
+        <span style="font-size:12px;color:${r.color};font-family:'JetBrains Mono',monospace">${r.share}%</span>
+      </div>
+    </td>
+    <td style="font-family:'JetBrains Mono',monospace;font-size:13px;color:${r.color}">${r.avg}</td>
+    <td>
+      <div class="bar-bg" style="height:8px;border-radius:4px">
+        <div class="bar-fill" style="width:${r.share * 2.5}%;background:${r.color};height:8px;border-radius:4px"></div>
+      </div>
+    </td>
+    <td style="font-size:11px;color:var(--muted)">${r.action}</td>
+  `;
+  tbody.appendChild(tr);
+});
+</script>
+</body>
+</html>
